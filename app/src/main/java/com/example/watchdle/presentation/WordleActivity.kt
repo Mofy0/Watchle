@@ -41,8 +41,11 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.toUpperCase
 import androidx.wear.input.RemoteInputIntentHelper
 import androidx.wear.input.wearableExtender
+import java.util.Locale
+import java.util.Locale.getDefault
 
 class WordleActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,6 +61,8 @@ fun getTopWord(): String {
     return najdluzszeSlowo
 }
 
+
+
 @Composable
 @Preview
 fun WordleScreen() {
@@ -65,19 +70,30 @@ fun WordleScreen() {
         AppScaffold() {
             val rows = 5;
             val cols = 5;
-            var dailyWord = "Slowo";
-            val textArray = Array(rows){ Array(cols){""} }
+            var dailyWord = remember {
+                mutableStateOf("SLOWO")
+            }
+            //val textArray = Array(rows){ Array(cols){""} }
+            val textArray = remember {
+                List(rows) {
+                    List(cols){
+                        mutableStateOf("")
+                    }
+                }
+            }
             val context = LocalContext.current
             val listState = rememberTransformingLazyColumnState()
             val transformationSpec = rememberTransformationSpec()
-            var currentrow = 0;
+            var currentrow = remember {
+                mutableStateOf(0)
+            }
             var topWord by remember {
                 mutableStateOf("Tu się wyświetli Słowo")
             }
-            fun showArrayWord(){
+            fun showArrayWord(row: Int){
                 var y = 0;
                 repeat(5){
-                    Log.i("Wordle Activity", textArray[0][y])
+                    Log.i("Wordle Activity", textArray[row][y].value)
                     y++;
                 }
             }
@@ -85,23 +101,54 @@ fun WordleScreen() {
                 val word = a.trim();
                 var i = 0;
                 for(char in word){
-                    textArray[currentrow][i] = char.toString();
+                    textArray[currentrow.value][i].value = char.toString();
                     i++;
                 }
-                if (currentrow <6)currentrow++;
-                showArrayWord();
+                showArrayWord(currentrow.value);
+                if (currentrow.value <6)currentrow.value++;
             }
 
+            fun checkWord(dailyWord: String, currentrOw: Int): Array<wordStatus> {
+                val tempArray = Array(5){wordStatus.EMPTY}
+                for (i in 0..4) {
+                    val userWord = textArray[currentrOw][i].value.uppercase(getDefault());
+                    val dailyWord = dailyWord[i].uppercase(getDefault());
+                    if (userWord == dailyWord){
+                        Log.i("wordCheck","poprawne")
+                        tempArray[i] = wordStatus.Correct;
+                    } else {
+                        Log.i("wordCheck","niepoprawne")
+                        tempArray[i] = wordStatus.ABSENT;
+                    }
+                }
+                var smth = 0;
+                for (i in 0..4){
+                    Log.i("test","${tempArray[i]}")
+                    if (tempArray[i] == wordStatus.Correct){
+                        smth++;
+                    }
+                    if (smth == 5){
+                        currentrow.value = 6;
+                        topWord = "Brawo Wygrałeś! Słowo to słowo"
+                    }
+                }
+                return tempArray
+            }
 
             val inputKey = "wordle_input_key"
             val textFromKeyboard = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult()
             ) { result ->
                 if (result.resultCode == RESULT_OK) {
+                    val currentRow = currentrow.value
                     val data = result.data ?: return@rememberLauncherForActivityResult
                     val results = RemoteInput.getResultsFromIntent(data)
-                    val input = results?.getCharSequence(inputKey)
-                    if (input.toString().length == 5)cutWord(input.toString());
+                    val input =
+                        results?.getCharSequence(inputKey)?.toString()?.uppercase(getDefault())
+                    if (input.toString().length == 5){
+                        cutWord(input.toString())
+                        checkWord(dailyWord.value, currentRow)
+                    };
                 }
             }
 
@@ -125,7 +172,7 @@ fun WordleScreen() {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        if (currentrow == j){
+                                        if (currentrow.value == j){
                                             val remoteInputs = listOf(
                                                 RemoteInput.Builder(inputKey)
                                                     .setLabel("Podaj 5 literowe słowo")
@@ -161,7 +208,7 @@ fun WordleScreen() {
 
                                     ) {
                                         Text(
-                                            text = textArray[j][i],
+                                            text = textArray[j][i].value,
                                             color = Color.White,
                                             fontSize = 16.sp
                                         )
