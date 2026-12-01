@@ -1,5 +1,6 @@
 package com.example.watchdle.presentation
 
+import android.R.id.input
 import android.app.Activity.RESULT_OK
 import android.content.Intent
 import android.os.Bundle
@@ -36,8 +37,10 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import com.example.watchdle.presentation.theme.WatchdleTheme
 import android.app.RemoteInput
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.testTag
 import androidx.wear.input.RemoteInputIntentHelper
 import androidx.wear.input.wearableExtender
 
@@ -60,13 +63,36 @@ fun getTopWord(): String {
 fun WordleScreen() {
     WatchdleTheme {
         AppScaffold() {
+            val rows = 5;
+            val cols = 5;
+            var dailyWord = "Slowo";
+            val textArray = Array(rows){ Array(cols){""} }
             val context = LocalContext.current
             val listState = rememberTransformingLazyColumnState()
             val transformationSpec = rememberTransformationSpec()
-
+            var currentrow = 0;
             var topWord by remember {
                 mutableStateOf("Tu się wyświetli Słowo")
             }
+            fun showArrayWord(){
+                var y = 0;
+                repeat(5){
+                    Log.i("Wordle Activity", textArray[0][y])
+                    y++;
+                }
+            }
+            fun cutWord(a: String){
+                val word = a.trim();
+                var i = 0;
+                for(char in word){
+                    textArray[currentrow][i] = char.toString();
+                    i++;
+                }
+                if (currentrow <6)currentrow++;
+                showArrayWord();
+            }
+
+
             val inputKey = "wordle_input_key"
             val textFromKeyboard = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult()
@@ -75,9 +101,10 @@ fun WordleScreen() {
                     val data = result.data ?: return@rememberLauncherForActivityResult
                     val results = RemoteInput.getResultsFromIntent(data)
                     val input = results?.getCharSequence(inputKey)
-                    topWord = input.toString()
+                    if (input.toString().length == 5)cutWord(input.toString());
                 }
             }
+
             ScreenScaffold(
                 scrollState = listState,
             ) { contentPadding ->
@@ -92,28 +119,30 @@ fun WordleScreen() {
                             Text("Gra Niedostępna, Możesz zobaczyć najdłuższe słowo klikając na przycisk poniżej")
                         }
                     }
-                    for (i in 1..5) {
-                        item {
+                    for (j in 0..4) {
+                        item{
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
-                                        val remoteInputs = listOf(
-                                            RemoteInput.Builder(inputKey)
-                                                .setLabel("Podaj 5 literowe słowo")
-                                                .wearableExtender {
-                                                    setEmojisAllowed(false)
+                                        if (currentrow == j){
+                                            val remoteInputs = listOf(
+                                                RemoteInput.Builder(inputKey)
+                                                    .setLabel("Podaj 5 literowe słowo")
+                                                    .wearableExtender {
+                                                        setEmojisAllowed(false)
 
-                                                }
-                                                .build()
-                                        )
-                                        val intent =
-                                            RemoteInputIntentHelper.createActionRemoteInputIntent()
-                                        RemoteInputIntentHelper.putRemoteInputsExtra(
-                                            intent,
-                                            remoteInputs
-                                        )
-                                        textFromKeyboard.launch(intent)
+                                                    }
+                                                    .build()
+                                            )
+                                            val intent =
+                                                RemoteInputIntentHelper.createActionRemoteInputIntent()
+                                            RemoteInputIntentHelper.putRemoteInputsExtra(
+                                                intent,
+                                                remoteInputs
+                                            )
+                                            textFromKeyboard.launch(intent)
+                                        }
                                     },
 
                                 horizontalArrangement = Arrangement.spacedBy(
@@ -123,7 +152,7 @@ fun WordleScreen() {
 
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                for (i in 1..5) {
+                                for (i in 0..4) {
                                     Box(
                                         modifier = Modifier
                                             .size(28.dp)
@@ -132,7 +161,7 @@ fun WordleScreen() {
 
                                     ) {
                                         Text(
-                                            text = "A",
+                                            text = textArray[j][i],
                                             color = Color.White,
                                             fontSize = 16.sp
                                         )
